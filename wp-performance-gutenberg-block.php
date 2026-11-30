@@ -1,7 +1,7 @@
-<?php
+﻿<?php
 /**
  * Plugin Name: Performance Media & Custom Gutenberg Block
- * Description: Registers a lightweight server-rendered Gutenberg CTA block and scroll-triggered MP4 video lazy loading to improve Core Web Vitals and reduce CDN bandwidth.
+ * Description: Registers a dynamic Gutenberg CTA block and scroll-triggered MP4 video lazy loading to improve Core Web Vitals.
  * Version: 1.0.0
  * Author: Josue Caro
  */
@@ -10,34 +10,30 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-/**
- * 1. Register a lightweight dynamic Gutenberg block (zero frontend JS overhead).
- */
 function jcf_register_performance_cta_block() {
     wp_register_script(
         'jcf-cta-block-editor',
-        plugins_url( 'block-editor.js', __FILE__ ),
-        array( 'wp-blocks', 'wp-element', 'wp-block-editor' ),
+        plugins_url( 'assets/js/block-editor.js', __FILE__ ),
+        array( 'wp-blocks', 'wp-element', 'wp-block-editor', 'wp-components' ),
         '1.0.0',
         true
     );
 
+    wp_register_style(
+        'jcf-cta-block-style',
+        plugins_url( 'assets/css/block-style.css', __FILE__ ),
+        array(),
+        '1.0.0'
+    );
+
     register_block_type( 'jcf/performance-cta', array(
         'editor_script'   => 'jcf-cta-block-editor',
+        'style'           => 'jcf-cta-block-style',
         'render_callback' => 'jcf_render_performance_cta_block',
         'attributes'      => array(
-            'heading' => array(
-                'type'    => 'string',
-                'default' => 'Fast, Reliable Storefront Experience',
-            ),
-            'buttonText' => array(
-                'type'    => 'string',
-                'default' => 'Explore Catalog',
-            ),
-            'buttonUrl' => array(
-                'type'    => 'string',
-                'default' => '/shop',
-            ),
+            'heading'    => array( 'type' => 'string', 'default' => 'Fast, Reliable Storefront Experience' ),
+            'buttonText' => array( 'type' => 'string', 'default' => 'Explore Catalog' ),
+            'buttonUrl'  => array( 'type' => 'string', 'default' => '/shop' ),
         ),
     ) );
 }
@@ -56,48 +52,16 @@ function jcf_render_performance_cta_block( $attributes ) {
     );
 }
 
-/**
- * 2. Scroll-triggered lazy loading for HTML5 <video> elements using IntersectionObserver.
- * Prevents heavy MP4 assets from blocking initial page load or draining CDN bandwidth.
- */
 function jcf_enqueue_video_lazy_loader() {
     if ( is_admin() ) {
         return;
     }
-
-    $inline_js = <<<JS
-document.addEventListener("DOMContentLoaded", function () {
-    const lazyVideos = document.querySelectorAll("video[data-lazy-video]");
-    if (!lazyVideos.length) return;
-
-    const loadVideo = (video) => {
-        video.querySelectorAll("source[data-src]").forEach((source) => {
-            source.src = source.dataset.src;
-            source.removeAttribute("data-src");
-        });
-        video.load();
-        video.removeAttribute("data-lazy-video");
-    };
-
-    if ("IntersectionObserver" in window) {
-        const observer = new IntersectionObserver((entries, obs) => {
-            entries.forEach((entry) => {
-                if (entry.isIntersecting) {
-                    loadVideo(entry.target);
-                    obs.unobserve(entry.target);
-                }
-            });
-        }, { rootMargin: "200px 0px" });
-
-        lazyVideos.forEach((video) => observer.observe(video));
-    } else {
-        lazyVideos.forEach(loadVideo);
-    }
-});
-JS;
-
-    wp_register_script( 'jcf-video-lazy-loader', false, array(), '1.0.0', true );
-    wp_enqueue_script( 'jcf-video-lazy-loader' );
-    wp_add_inline_script( 'jcf-video-lazy-loader', $inline_js );
+    wp_enqueue_script(
+        'jcf-video-lazy-loader',
+        plugins_url( 'assets/js/lazy-video.js', __FILE__ ),
+        array(),
+        '1.0.0',
+        true
+    );
 }
 add_action( 'wp_enqueue_scripts', 'jcf_enqueue_video_lazy_loader' );
